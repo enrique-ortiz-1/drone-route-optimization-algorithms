@@ -9,6 +9,10 @@ from geo_heuristic.geometric_heuristic import (
     solve_geometric
 )
 
+from exact_bb.branch_and_bound import (
+    solve_branch_and_bound
+)
+
 
 def main():
 
@@ -23,12 +27,28 @@ def main():
         help="Path to the JSON routing instance"
     )
 
+    parser.add_argument(
+        "--algorithm",
+        choices=["geometric", "branch-and-bound"],
+        default="geometric",
+        help="Optimization algorithm"
+    )
+
+    parser.add_argument(
+        "--time-limit",
+        type=float,
+        default=10.0,
+        help="Branch and bound time limit in seconds"
+    )
+
     args = parser.parse_args()
 
     with args.instance.open("r", encoding="utf-8") as file:
         instance = json.load(file)
 
     graph = build_graph(instance)
+
+    battery_capacity = instance["battery_capacity"]
 
     print("=" * 60)
     print("DRONE ROUTE OPTIMIZATION")
@@ -38,16 +58,31 @@ def main():
     print(f"Destinations: {len(instance['destinations'])}")
     print(f"Graph nodes: {graph.node_count}")
     print(f"Directed edges: {graph.edge_count}")
-    print(f"Battery capacity: {instance['battery_capacity']}")
-
-    print("\nAlgorithm: Geometric Heuristic")
+    print(f"Battery capacity: {battery_capacity}")
+    print(f"\nAlgorithm: {args.algorithm}")
 
     start_time = time.perf_counter()
 
-    solutions = solve_geometric(
-        graph,
-        instance["battery_capacity"]
-    )
+    if args.algorithm == "geometric":
+
+        solutions = solve_geometric(
+            graph,
+            battery_capacity
+        )
+
+    else:
+
+        result = solve_branch_and_bound(
+            graph,
+            battery_capacity,
+            time_limit=args.time_limit
+        )
+
+        solutions = result.solutions
+
+        print(f"Search completed: {result.completed}")
+        print(f"Explored nodes: {result.explored_nodes}")
+        print(f"Pruned nodes: {result.pruned_nodes}")
 
     elapsed_time = time.perf_counter() - start_time
 
